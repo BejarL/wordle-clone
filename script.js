@@ -15382,11 +15382,38 @@ function submitGuess() {
         return
     }
 
+    const tileStates = getGuessStates(guess)
     stopInteraction()
-    activeTiles.forEach((...params) => flipTile(...params, guess))
+    activeTiles.forEach((...params) => flipTile(...params, guess, tileStates))
 }
 
-function flipTile(tile, index, array, guess) {
+function getGuessStates(guess) {
+    const states = Array(WORD_LENGTH).fill("wrong")
+    const remainingLetters = targetWord.split("")
+
+    // Match exact-position letters first so they cannot be reused as misplaced matches.
+    for (let index = 0; index < WORD_LENGTH; index++) {
+        if (guess[index] === remainingLetters[index]) {
+            states[index] = "correct"
+            remainingLetters[index] = null
+        }
+    }
+
+    // Match remaining letters only while an unused occurrence is available.
+    for (let index = 0; index < WORD_LENGTH; index++) {
+        if (states[index] === "correct") continue
+
+        const matchingIndex = remainingLetters.indexOf(guess[index])
+        if (matchingIndex !== -1) {
+            states[index] = "wrong-location"
+            remainingLetters[matchingIndex] = null
+        }
+    }
+
+    return states
+}
+
+function flipTile(tile, index, array, guess, tileStates) {
     const letter = tile.dataset.letter
     const key = keyboard.querySelector(`[data-key="${letter}"i]`)
     setTimeout(() => {
@@ -15397,16 +15424,9 @@ function flipTile(tile, index, array, guess) {
         "transitionend",
         () => {
             tile.classList.remove("flip")
-            if (targetWord[index] === letter) {
-                tile.dataset.state = "correct"
-                key.classList.add("correct")
-            } else if (targetWord.includes(letter)) {
-                tile.dataset.state = "wrong-location"
-                key.classList.add("wrong-location")
-            } else {
-                tile.dataset.state = "wrong"
-                key.classList.add("wrong")
-            }
+            const state = tileStates[index]
+            tile.dataset.state = state
+            key.classList.add(state)
 
             if (index === array.length - 1) {
                 tile.addEventListener(
